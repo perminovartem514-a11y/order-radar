@@ -1,0 +1,8 @@
+.env
+.secrets/
+data/
+logs/
+.venv/
+scratch/
+__pycache__/
+*.pyc

@@ -1,0 +1,72 @@
+"""Inline-клавиатуры. callback_data короткие (≤ 64 байт), без чувствительных данных."""
+
+from __future__ import annotations
+
+from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
+
+from radar.texts import ru
+
+
+def menu(hide_exchange: bool = False, bots_only: bool = True) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text=ru.BTN_STATUS, callback_data="m:status"),
+                InlineKeyboardButton(text=ru.BTN_LATER, callback_data="m:later"),
+                InlineKeyboardButton(text=ru.BTN_CHANNELS, callback_data="m:channels"),
+            ],
+            [
+                InlineKeyboardButton(
+                    text=ru.BTN_ALL_TOPICS if bots_only else ru.BTN_BOTS_ONLY,
+                    callback_data="m:bots",
+                )
+            ],
+            [
+                InlineKeyboardButton(
+                    text=ru.BTN_SHOW_EXCHANGE if hide_exchange else ru.BTN_HIDE_EXCHANGE,
+                    callback_data="m:exchange",
+                )
+            ],
+        ]
+    )
+
+
+def back() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=ru.BTN_MENU, callback_data="m:home")]])
+
+
+def write_row(post: dict | None) -> list[InlineKeyboardButton]:
+    """Кнопка «Написать @user» — только для прямого Telegram-контакта."""
+    if post and post.get("contact_kind") == "direct" and post.get("contact_url"):
+        return [InlineKeyboardButton(text=ru.BTN_WRITE.format(contact=post["contact"]), url=post["contact_url"])]
+    return []
+
+
+def card(row_id: int, url: str, *, snoozed: bool = False, post: dict | None = None) -> InlineKeyboardMarkup:
+    actions = [InlineKeyboardButton(text=ru.BTN_TAKE, callback_data=f"t:{row_id}")]
+    if not snoozed:
+        actions.append(InlineKeyboardButton(text=ru.BTN_SNOOZE, callback_data=f"l:{row_id}"))
+    actions.append(InlineKeyboardButton(text=ru.BTN_SKIP, callback_data=f"x:{row_id}"))
+    rows = [write_row(post)] if write_row(post) else []
+    rows += [actions, [InlineKeyboardButton(text=ru.BTN_OPEN, url=url)]]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def open_only(url: str, post: dict | None = None) -> InlineKeyboardMarkup:
+    rows = [write_row(post)] if write_row(post) else []
+    rows.append([InlineKeyboardButton(text=ru.BTN_OPEN, url=url)])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def later_list(row_ids: list[int]) -> InlineKeyboardMarkup:
+    rows: list[list[InlineKeyboardButton]] = []
+    line: list[InlineKeyboardButton] = []
+    for i, rid in enumerate(row_ids, 1):
+        line.append(InlineKeyboardButton(text=ru.LATER_SHOW_BTN.format(i=i), callback_data=f"s:{rid}"))
+        if len(line) == 3:
+            rows.append(line)
+            line = []
+    if line:
+        rows.append(line)
+    rows.append([InlineKeyboardButton(text=ru.BTN_MENU, callback_data="m:home")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)

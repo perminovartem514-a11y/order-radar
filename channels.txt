@@ -1,0 +1,27 @@
+# Бесплатные каналы, где заказчик пишет свой контакт (@username) и откликнуться можно бесплатно.
+# Проверено 05.12.2026: лента t.me/s открывается, посты свежие, доля прямых контактов — в отчёте.
+# Убраны: freelance.tg (freelancetg_*) и релеи платных бирж (Kwork/jobss/FL.ru и т.п.).
+# Дизайн
+zakaz_design
+zakazi_designers
+WrkDesigners
+designs_job
+designwork_vacansii
+motionhunter
+# Разработка, IT, боты
+vakansii_tehspecialists
+FreeVacanciesIT
+# ИИ / нейросети / видео
+aicreative_jobs
+aifreelancejob
+metaboxwork
+editors_video
+panteon_work
+flow_reels_jobs
+# Тексты и общие ленты
+copywriter_vacancies
+koteyka_freelancer
+freelancetaverna
+freelancemirr
+freelancejobtop
+rueventjob
