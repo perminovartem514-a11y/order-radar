@@ -78,3 +78,23 @@ async def cb_card(callback: CallbackQuery, storage: Storage, cfg) -> None:
             disable_web_page_preview=True,
         )
         await storage.add_card_message(row_id, msg.chat.id, msg.message_id)
+
+
+@router.callback_query(F.data.regexp(r"^d:\d+$"))
+async def cb_draft(callback: CallbackQuery, storage: Storage, radar) -> None:
+    """Черновик отклика: показываем только владельцу (чат с ботом). Клиенту бот ничего не шлёт."""
+    from radar.services.drafts import make_draft
+
+    row_id = _row_id(callback.data)
+    post = await storage.get_post(row_id) if row_id else None
+    if post is None or post.get("bucket") != "A":
+        await safe_answer(callback, ru.CB_GONE)
+        return
+    await safe_answer(callback, "Готовлю черновик…")
+    text, source = await make_draft(post, getattr(radar.classifier, "llm", None))
+    from radar.services.cards import esc
+
+    await callback.message.answer(
+        ru.DRAFT_HEADER.format(source=source) + "\n\n" + esc(text), disable_web_page_preview=True
+    )
+    log.info("Черновик отклика показан владельцу: post=%s, %s", row_id, source)

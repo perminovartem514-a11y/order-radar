@@ -128,11 +128,16 @@ class RadarService:
                 await self.storage.set_status(row_id, "expired")
                 stats.expired += 1
                 continue
-            d = await self.classifier.decide(post.text, ch, bots_only=bots_only)
+            if bots_only:  # старый режим «только Telegram-боты» (флаг bots_only=1)
+                d = await self.classifier.decide(post.text, ch, bots_only=True)
+            else:
+                d = await self.classifier.decide_bucket(post.text, ch)
+                log.info("Корзина %s [%s/%s] %s: %s", d.bucket, ch, post.post_id, d.category or "-", d.reason[:120])
             if d.llm_verdict:
                 await self.storage.save_verdict(row_id, d.stage, d.llm_verdict)
             await self.storage.save_card_fields(
-                row_id, category=d.category, summary=d.summary, budget=d.budget, deadline=d.deadline, reason=d.reason
+                row_id, category=d.category, summary=d.summary, budget=d.budget, deadline=d.deadline, reason=d.reason,
+                bucket=d.bucket,
             )
             if d.send and is_paywalled(c.kind, c.source):
                 await self.storage.set_status(row_id, "filtered")

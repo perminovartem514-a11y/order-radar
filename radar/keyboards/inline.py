@@ -48,6 +48,8 @@ def card(row_id: int, url: str, *, snoozed: bool = False, post: dict | None = No
         actions.append(InlineKeyboardButton(text=ru.BTN_SNOOZE, callback_data=f"l:{row_id}"))
     actions.append(InlineKeyboardButton(text=ru.BTN_SKIP, callback_data=f"x:{row_id}"))
     rows = [write_row(post)] if write_row(post) else []
+    if post and post.get("bucket") == "A":  # «Могу взять сам» — кнопка черновика отклика
+        rows.append([InlineKeyboardButton(text=ru.BTN_DRAFT, callback_data=f"d:{row_id}")])
     rows += [actions, [InlineKeyboardButton(text=ru.BTN_OPEN, url=url)]]
     return InlineKeyboardMarkup(inline_keyboard=rows)
 

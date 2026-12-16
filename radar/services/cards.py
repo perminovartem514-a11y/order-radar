@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from radar.services.buckets import BUCKET_LABELS
 from radar.services.prefilter import strip_channel_footer
 from radar.storage.db import parse_iso
 from radar.texts import ru
@@ -60,6 +61,8 @@ def make_title(text: str) -> str:
     for line in _clean_lines(text):
         t = re.sub(r"^[^\wа-яё«\"(]+", "", line, flags=re.I)  # убрать эмодзи в начале
         t = re.sub(r"^объявление\s*", "", t, flags=re.I)
+        if re.fullmatch(r"(есть работа|я специалист|вакансия|заказ)\W*", t.strip(), flags=re.I):
+            continue  # служебная шапка канала (metaboxwork) — берём следующую строку
         if len(t) >= 4:
             return _cut(t, TITLE_MAX)
     return "Заказ без заголовка"
@@ -109,6 +112,9 @@ def render_card(post: dict[str, Any], state: str = "new", until: datetime | None
     cl = contact_line(post)
     if cl:
         parts = [cl, ""] + parts
+    label = BUCKET_LABELS.get(post.get("bucket") or "")
+    if label:  # корзина — первой строкой карточки
+        parts = [f"<b>{label}</b> · {category}", ""] + parts
     if summary and summary != title:
         parts += ["", esc(_cut(summary, SUMMARY_MAX))]
     meta = []

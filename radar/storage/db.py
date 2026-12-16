@@ -100,7 +100,7 @@ class Storage:
         """Добавляет недостающие колонки (данные не трогаем)."""
         cur = await self.db.execute("PRAGMA table_info(posts)")
         have = {r["name"] for r in await cur.fetchall()}
-        for col in ("contact_kind", "contact", "contact_url", "contact_source"):
+        for col in ("contact_kind", "contact", "contact_url", "contact_source", "bucket"):
             if col not in have:
                 await self.db.execute(f"ALTER TABLE posts ADD COLUMN {col} TEXT")
 
@@ -356,7 +356,10 @@ class Storage:
         budget: str | None,
         deadline: str | None,
         reason: str | None,
+        bucket: str | None = None,
     ) -> None:
+        if bucket is not None:
+            await self.db.execute("UPDATE posts SET bucket = ? WHERE id = ?", (bucket, row_id))
         await self.db.execute(
             "UPDATE posts SET category = COALESCE(?, category), summary = COALESCE(?, summary), "
             "budget = COALESCE(?, budget), deadline = COALESCE(?, deadline), prefilter_reason = ? WHERE id = ?",

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from radar.llm.base import LLMClassifier, LLMError
 from radar.services.bots_filter import BOTS_ONLY_VACANCY_PATTERNS, is_soft_prefilter_fail, is_telegram_bot_order
+from radar.services.buckets import classify_bucket
 from radar.services.prefilter import (
     _find,
     extract_budget,
@@ -54,6 +55,7 @@ class Decision:
     budget: str | None = None
     deadline: str | None = None
     llm_verdict: dict | None = None
+    bucket: str | None = None  # A | B | C (трёхкорзинная схема)
 
 
 class OrderClassifier:
@@ -64,6 +66,16 @@ class OrderClassifier:
     @property
     def mode(self) -> str:
         return self.llm.name if self.llm else "keywords"
+
+    async def decide_bucket(self, text: str, channel: str | None = None) -> Decision:
+        """Трёхкорзинная схема: ключевые слова (быстро, без сети). C — не присылаем, только логируем."""
+        d = classify_bucket(text, channel)
+        budget, deadline = extract_budget(text), extract_deadline(text)
+        return Decision(
+            d.send, "keywords" if d.send else "prefilter", d.reason,
+            category=d.category, budget=budget if d.send else None, deadline=deadline if d.send else None,
+            bucket=d.bucket,
+        )  # fmt: skip
 
     async def decide(self, text: str, channel: str | None = None, *, bots_only: bool = False) -> Decision:
         pre = prefilter(text)

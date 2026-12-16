@@ -33,6 +33,8 @@ BTN_TAKE = "✅ Взять"
 BTN_SNOOZE = "⏰ Позже"
 BTN_SKIP = "✖️ Отмена"
 BTN_OPEN = "Открыть пост ↗"
+BTN_DRAFT = "✍️ Черновик отклика"
+DRAFT_HEADER = "✍️ <b>Черновик отклика</b> ({source}) — только для тебя, клиенту ничего не отправлено. Проверь и отправь сам:"
 
 CARD_HEADER_NEW = "🛰 <b>Новый заказ</b> · {category}"
 CARD_HEADER_TAKEN = "✅ <b>Взято</b> · {category}"
