@@ -1,4 +1,4 @@
-"""Классификатор трёх корзин на живых постах из каналов (tests/samples/buckets_live.json) и синтетике."""
+"""Классификатор (с 20.12.2026 — режим «только IT-разработка») на живых постах из каналов (tests/samples/buckets_live.json) и синтетике."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def test_live_samples(s):
 
 def test_a_categories_live_and_synthetic():
     live = {s["category"] for s in SAMPLES if s["bucket"] == BUCKET_A}
-    assert len(live) == 5  # живого поста про «Интеграции с ИИ» за 9–15.12 не нашлось — ниже тестовый пример
+    assert live <= {"Автоматизация и скрипты", "Telegram-боты и mini apps", "Сайты и веб", "Интеграции с ИИ", "Разработка (прочее)"}
     d = classify_bucket("Нужно подключить GigaChat к нашему сервису поддержки через API, ищем исполнителя")
     assert (d.bucket, d.category) == (BUCKET_A, "Интеграции с ИИ")
 
@@ -33,9 +33,9 @@ def test_a_categories_live_and_synthetic():
     "text,bucket",
     [
         ("Нужен mini app в Telegram для записи клиентов, бюджет 30 000 ₽", BUCKET_A),
-        ("Ищу специалиста: сделать 20 новогодних картинок через нейросеть Midjourney", BUCKET_A),
-        ("Нужен сложный интернет-магазин на Битриксе с интеграцией 1С", BUCKET_B),
-        ("Требуется копирайтер для написания статей, оплата за статью", BUCKET_B),
+        ("Ищу специалиста: сделать 20 новогодних картинок через нейросеть Midjourney", BUCKET_C),
+        ("Нужен сложный интернет-магазин на Битриксе с интеграцией 1С", BUCKET_A),
+        ("Требуется копирайтер для написания статей, оплата за статью", BUCKET_C),
         ("Привет! Меня зовут Иван, я дизайнер, ищу заказы, портфолио по ссылке", BUCKET_C),
         ("Нужен фотограф на съёмку каталога в студии", BUCKET_C),
         ("ок", BUCKET_C),
@@ -101,13 +101,13 @@ META_WORK = """ЕСТЬ РАБОТА 🩶
 
 def test_metabox_rules():
     d = classify_bucket(META_WORK, "metaboxwork")
-    assert (d.bucket, d.category) == (BUCKET_A, "Генерация видео и роликов")
+    assert d.bucket == BUCKET_C  # ИИ-ролик — генерация видео, не разработка
     resume = "Я СПЕЦИАЛИСТ 🩶\n\nAI-креатор: видео, мультфильмы, AI-реклама. Делаю ролики для брендов\n\n#aiкреатор@metaboxwork"
     assert classify_bucket(resume, "metaboxwork").bucket == BUCKET_C
     smm = "ЕСТЬ РАБОТА 🩶\n\nSMM-специалист для брендов\n\n📌 Задачи:\n— Вести соцсети\n\n🤍 Требования:\n— Опыт\n\n📍 Для отклика:\n@hr_person\n\n#смм@metaboxwork"
     d = classify_bucket(smm, "metaboxwork")
-    assert (d.bucket, d.category) == (BUCKET_B, "SMM и контент")
+    assert d.bucket == BUCKET_C  # SMM — не IT-разработка
     cm = "ЕСТЬ РАБОТА 🩶\n\nКонтент-менеджер для сайта\n\nГенерировать тексты через ChatGPT по готовому промпту\n\n📍 Для отклика:\n@hr_person\n\n#контентменеджер@metaboxwork"
-    assert classify_bucket(cm, "metaboxwork").bucket == BUCKET_B
+    assert classify_bucket(cm, "metaboxwork").bucket == BUCKET_C
     staff = "ЕСТЬ РАБОТА 🩶\n\nПомощник руководителя\n\n🔗 Условия:\n— Оклад 40 000 ₽ плюс KPI, график 5/2\n\n#ассистент@metaboxwork"
     assert classify_bucket(staff, "metaboxwork").bucket == BUCKET_C

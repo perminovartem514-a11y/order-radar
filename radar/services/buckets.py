@@ -17,9 +17,18 @@ import re
 from dataclasses import dataclass
 
 from radar.services.bots_filter import BOTS_ONLY_VACANCY_PATTERNS, is_telegram_bot_order
+from radar.services.it_filter import it_dev_check
 from radar.services.prefilter import AD_PATTERNS, MIN_TEXT_LEN, RESUME_PATTERNS, _find, strip_channel_footer
 
 BUCKET_A, BUCKET_B, BUCKET_C = "A", "B", "C"
+
+# Режим «только IT-разработка»: присылаем только заказы на разработку (корзина A),
+# дизайн/видео/тексты/SMM и прочее не-IT не присылаем.
+IT_DEV_ONLY = True
+# Слова HARD_NO, которые часто встречаются внутри нормального заказа на разработку
+# («фото интерьера» на лендинге кофейни, «оборудование» в каталоге, IoT/MQTT-интеграции).
+_HARD_OK_FOR_DEV = re.compile(r"интерьер|оборудовани|mqtt|iot", re.I)
+_SOFT_AD = re.compile(r"курс|вебинар|интенсив|марафон|воркшоп", re.I)
 BUCKET_LABELS = {BUCKET_A: "🟢 Могу взять сам", BUCKET_B: "🔵 Агентам"}
 CAT_BOTS = "Telegram-боты и mini apps"
 CAT_AUTO = "Автоматизация бизнеса"
@@ -230,10 +239,27 @@ def classify_bucket(text: str, channel: str | None = None) -> BucketDecision:
     if re.match(r"\s*я специалист", low):
         return BucketDecision(BUCKET_C, None, "мимо: резюме («Я СПЕЦИАЛИСТ»)")
 
-    for name, pats in (("резюме исполнителя", RESUME_PATTERNS + EXTRA_RESUME), ("реклама/служебный пост", AD_PATTERNS + EXTRA_AD), ("вакансия в штат", VACANCY_STRICT if metabox else VACANCY)):
+    checks = [("резюме исполнителя", RESUME_PATTERNS + EXTRA_RESUME), ("реклама/служебный пост", AD_PATTERNS + EXTRA_AD), ("вакансия в штат", VACANCY_STRICT if metabox else VACANCY)]
+    if IT_DEV_ONLY:
+        # В IT-каналах «#вакансия» и слово «вакансия» часто значат разовый заказ — штат проверяем по явным признакам.
+        checks[2] = ("вакансия в штат", VACANCY_STRICT)
+    for name, pats in checks:
         hit = _find(pats, body)
+        if hit and IT_DEV_ONLY and name.startswith("реклама") and all(_SOFT_AD.search(h) for h in hit):
+            # «курс», «вебинар» и т. п. часто встречаются внутри заказа (онлайн-школа заказывает бота/сайт).
+            if it_dev_check(body)[0]:
+                continue
         if hit:
             return BucketDecision(BUCKET_C, None, f"мимо: {name} ({hit[0]})")
+
+    if IT_DEV_ONLY:
+        ok, cat_it, why_it = it_dev_check(body)
+        if not ok:
+            return BucketDecision(BUCKET_C, None, why_it)
+        hard = [h for h in _find(HARD_NO, low) if not _HARD_OK_FOR_DEV.search(h)]
+        if hard:
+            return BucketDecision(BUCKET_C, None, f"мимо: работа не из чата ({hard[0]})")
+        return BucketDecision(BUCKET_A, cat_it, why_it)
 
     bot_ok, bot_why = is_telegram_bot_order(body)
     if bot_ok:
