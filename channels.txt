@@ -1,27 +1,19 @@
-# Бесплатные каналы, где заказчик пишет свой контакт (@username) и откликнуться можно бесплатно.
-# Проверено 05.12.2026: лента t.me/s открывается, посты свежие, доля прямых контактов — в отчёте.
-# Убраны: freelance.tg (freelancetg_*) и релеи платных бирж (Kwork/jobss/FL.ru и т.п.).
-# Дизайн
-zakaz_design
-zakazi_designers
-WrkDesigners
-designs_job
-designwork_vacansii
-motionhunter
-# Разработка, IT, боты
+# Каналы Радара: только IT-разработка (обновлено 20.12.2026).
+# Проверено реальным парсером t.me/s + фильтром бота (classify_bucket, IT_DEV_ONLY): лента открыта,
+# есть посты за последние 45 дней, есть заказы на разработку, которые фильтр пропускает.
+# Бот читает этот файл при каждом старте (radar/main.py: load_channels), таблица channels в БД — только статусы опроса.
+# Не добавлять: freelance.tg (freelancetg_*) — запрет Тёмы; релеи платных бирж (Kwork/FL.ru/freelancer.com),
+# LeadRadar (контакт только в платном сервисе), каналы штатных IT-вакансий (дают ложные срабатывания).
+
+# Оставлены из прежнего списка (реально дают IT-заказы)
 vakansii_tehspecialists
-FreeVacanciesIT
-# ИИ / нейросети / видео
-aicreative_jobs
-aifreelancejob
-metaboxwork
-editors_video
-panteon_work
-flow_reels_jobs
-# Тексты и общие ленты
-copywriter_vacancies
-koteyka_freelancer
+zakaz_design
 freelancetaverna
-freelancemirr
-freelancejobtop
-rueventjob
+
+# Новые: заказы на разработку, сайты, ботов, техспецов/CRM, ИИ-разработку
+vakansii_dev
+vakansii_tech
+freelancebay
+digitaltender
+rabota_v_ii
+dsgn_vacancies
