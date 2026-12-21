@@ -11,7 +11,7 @@ from aiogram.types import CallbackQuery
 
 from radar.handlers.common import safe_answer
 from radar.keyboards import inline
-from radar.services.cards import fmt_msk, render_card, render_taken_message
+from radar.services.cards import esc, fmt_msk, render_card, render_taken_message
 from radar.storage.db import Storage, parse_iso, utcnow
 from radar.texts import ru
 
@@ -92,10 +92,9 @@ async def cb_draft(callback: CallbackQuery, storage: Storage, radar) -> None:
         return
     await safe_answer(callback, "Готовлю отклик…")
     text, source = await make_draft(post, getattr(radar.classifier, "llm", None))
-    from radar.services.cards import esc
 
     await callback.message.answer(
-        ru.DRAFT_HEADER.format(source=source) + "\n\n<pre>" + esc(text) + "</pre>",
+        ru.DRAFT_HEADER.format(source=esc(source)) + "\n\n<code>" + esc(text) + "</code>",
         disable_web_page_preview=True,
     )
     log.info("Черновик отклика показан владельцу: post=%s, %s", row_id, source)

@@ -9,14 +9,14 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from radar.services.buckets import BUCKET_LABELS
+from radar.services.buckets import BUCKET_B
 from radar.services.prefilter import strip_channel_footer
 from radar.storage.db import parse_iso
 from radar.texts import ru
 
 MSK = ZoneInfo("Europe/Moscow")
 TITLE_MAX = 90
-SUMMARY_MAX = 300
+SUMMARY_MAX = 280
 _HASHTAG_LINE = re.compile(r"^(\s*#[\wа-яё_]+\s*)+$", re.I)
 _SERVICE_LINE = re.compile(r"^\s*(💰|⏳|🗂|📈|контакт|контакты|бюджет|срок|хештеги|id:)", re.I)
 _SKIP_HOSTS = ("t.me/addlist", "t.me/+", "t.me/joinchat", "telegram.org", "?q=%23")
@@ -24,6 +24,30 @@ _SKIP_HOSTS = ("t.me/addlist", "t.me/+", "t.me/joinchat", "telegram.org", "?q=%2
 
 def esc(s: str | None) -> str:
     return html.escape(s or "", quote=False)
+
+
+def category_icon(category: str | None) -> str:
+    """Подбирает аккуратный значок под категорию заказа."""
+    low = (category or "").lower()
+    if any(k in low for k in ("бот", "mini app", "telegram")):
+        return "🤖"
+    if any(k in low for k in ("автоматиз", "скрипт", "парсер", "интеграц", "n8n", "make")):
+        return "⚡"
+    if any(k in low for k in ("нейросет", "ии-агент", "llm", "gpt", "ai")):
+        return "🧠"
+    if any(k in low for k in ("видео", "монтаж", "reels", "shorts", "моушн", "анимац")):
+        return "🎬"
+    if any(k in low for k in ("музык", "звук", "озвуч", "аудио", "саунд", "бит")):
+        return "🎵"
+    if any(k in low for k in ("дизайн", "карточк", "картин", "логотип", "баннер", "figma", "презентац")):
+        return "🎨"
+    if any(k in low for k in ("текст", "сценари", "копирайт", "стать", "редактур")):
+        return "✍️"
+    if any(k in low for k in ("smm", "смм", "креатив", "таргет", "реклам")):
+        return "📱"
+    if any(k in low for k in ("сайт", "лендинг", "вёрстк", "верстк", "tilda", "веб")):
+        return "🌐"
+    return "✨"
 
 
 def fmt_msk(dt: datetime | None, with_date: bool = True) -> str:
@@ -77,7 +101,7 @@ def make_summary(text: str) -> str:
 
 
 def contact_line(post: dict[str, Any]) -> str | None:
-    """Строка-ярлык про контакт для верха карточки (HTML) или None для старых постов без разметки."""
+    """Строка про контакт для блока метаданных карточки (HTML) или None для старых постов."""
     kind = post.get("contact_kind")
     if kind == "direct":
         return ru.CARD_DIRECT.format(contact=esc(post.get("contact")))
@@ -102,52 +126,70 @@ def render_card(
     draft: str | None = None,
     draft_source: str | None = None,
 ) -> str:
-    """state: new | remind | snoozed | taken | skipped."""
+    """Собирает стильную HTML-карточку заказа. state: new | remind | snoozed | taken | skipped."""
     title = make_title(post["text"])
     url = post["url"]
     if state == "skipped":
         return ru.CARD_SKIPPED.format(title=esc(title), url=esc(url))
-    category = esc(post.get("category") or "заказ")
-    header = {
-        "new": ru.CARD_HEADER_NEW,
-        "remind": ru.CARD_HEADER_REMIND,
-        "taken": ru.CARD_HEADER_TAKEN,
-        "snoozed": ru.CARD_HEADER_SNOOZED,
-    }[state].format(category=category, until=fmt_msk(until, with_date=False))
-    summary = post.get("summary") or make_summary(post["text"])
-    parts = [header, "", f"<b>{esc(title)}</b>"]
-    cl = contact_line(post)
-    if cl:
-        parts = [cl, ""] + parts
-    label = BUCKET_LABELS.get(post.get("bucket") or "")
-    if label:  # корзина — первой строкой карточки
-        parts = [f"<b>{label}</b> · {category}", ""] + parts
-    if summary and summary != title:
-        parts += ["", esc(_cut(summary, SUMMARY_MAX))]
-    meta = []
+
+    raw_category = post.get("category") or "Быстрый заказ"
+    category = esc(raw_category)
+    icon = category_icon(raw_category)
+
+    if state == "new" and post.get("bucket") == BUCKET_B:
+        header = ru.CARD_HEADER_BUCKET_B.format(icon=icon, category=category)
+    else:
+        header = {
+            "new": ru.CARD_HEADER_NEW,
+            "remind": ru.CARD_HEADER_REMIND,
+            "taken": ru.CARD_HEADER_TAKEN,
+            "snoozed": ru.CARD_HEADER_SNOOZED,
+        }[state].format(icon=icon, category=category, until=fmt_msk(until, with_date=False))
+
+    meta: list[str] = []
     if post.get("budget"):
         meta.append(ru.CARD_BUDGET.format(budget=esc(_cut(post["budget"], 60))))
     if post.get("deadline"):
         deadline = re.sub(r"^(срок\w*|дедлайн)\s*:?\s*", "", post["deadline"], flags=re.I)
-        meta.append(ru.CARD_DEADLINE.format(deadline=esc(_cut(deadline, 60))))
+        if deadline.strip():
+            meta.append(ru.CARD_DEADLINE.format(deadline=esc(_cut(deadline, 60))))
     meta.append(
         ru.CARD_SOURCE.format(
-            url=esc(url), channel=esc(post["channel"]), posted=fmt_msk(parse_iso(post.get("posted_at")))
+            url=esc(url),
+            channel=esc(post["channel"]),
+            posted=fmt_msk(parse_iso(post.get("posted_at"))),
         )
     )
-    if post.get("prefilter_reason"):
-        meta.append(ru.CARD_WHY.format(why=esc(_cut(post["prefilter_reason"], 120))))
-    parts += [""] + meta
+    cl = contact_line(post)
+    if cl:
+        meta.append(cl)
+
+    meta_block = "<blockquote>" + "\n".join(meta) + "</blockquote>"
+
+    parts: list[str] = [header, f"<b>{esc(title)}</b>", "", meta_block]
+
+    summary = post.get("summary") or make_summary(post["text"])
+    if summary and summary != title:
+        parts += ["", esc(_cut(summary, SUMMARY_MAX))]
+
     text_out = "\n".join(parts)
+
     if draft and state in ("new", "remind", "snoozed"):
-        src = esc(draft_source or "шаблон")
-        # Оставляем запас под теги <pre>, чтобы никогда не обрезать HTML посередине тега
-        max_draft = max(200, 3900 - len(text_out) - 90)
-        safe_draft = esc(draft.strip()[:max_draft])
-        block = ru.CARD_DRAFT_BLOCK.format(source=src, draft=safe_draft)
-        if len(text_out) + 2 + len(block) <= 4000:
-            text_out = f"{text_out}\n\n{block}"
-    return text_out[:4000]
+        # Строгий расчёт длины: никогда не режем HTML внутри тега <code> и не выходим за 4096 символов
+        wrapper_len = len(ru.CARD_DRAFT_BLOCK.format(draft=""))
+        budget_chars = 4000 - len(text_out) - 2 - wrapper_len
+        if budget_chars >= 40:
+            raw_draft = draft.strip()
+            safe_draft = esc(raw_draft)
+            while len(safe_draft) > budget_chars and raw_draft:
+                raw_draft = raw_draft[: max(0, len(raw_draft) - 20)].rstrip()
+                safe_draft = esc(raw_draft + "…") if raw_draft else ""
+            if safe_draft:
+                block = ru.CARD_DRAFT_BLOCK.format(draft=safe_draft)
+                if len(text_out) + 2 + len(block) <= 4096:
+                    text_out = f"{text_out}\n\n{block}"
+
+    return text_out
 
 
 _USER_RE = re.compile(r"(?<![\w@/.])@([A-Za-z][A-Za-z0-9_]{3,31})\b")

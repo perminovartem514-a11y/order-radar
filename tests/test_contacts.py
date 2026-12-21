@@ -97,7 +97,7 @@ def test_card_labels_and_button():
     row = _row()
     row |= {"contact_kind": "direct", "contact": "@coffee_owner", "contact_url": "https://t.me/coffee_owner"}
     html = render_card(row)
-    assert html.startswith("☎️ <b>Прямой контакт: @coffee_owner</b>")
+    assert "☎️ <b>Прямой контакт: @coffee_owner</b>" in html
     kb = inline.card(1, row["url"], post=row)
     assert kb.inline_keyboard[0][0].url == "https://t.me/coffee_owner"
     assert [b.callback_data for b in kb.inline_keyboard[1]] == ["t:1", "l:1", "x:1"]  # кнопки статусов целы

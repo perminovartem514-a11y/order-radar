@@ -19,8 +19,8 @@ from radar.keyboards import inline
 from radar.llm.factory import build_classifier
 from radar.logging_setup import setup_logging
 from radar.services.cards import is_direct, render_card
-from radar.services.drafts import make_draft
 from radar.services.classifier import OrderClassifier
+from radar.services.drafts import make_draft
 from radar.services.fetcher import ChannelFetcher
 from radar.services.lock import AlreadyRunning, acquire_single_instance
 from radar.services.owner import OwnerService
@@ -30,6 +30,16 @@ from radar.services.watchdog import ThreadWatchdog
 from radar.storage.db import Storage
 
 log = logging.getLogger("radar")
+
+BOT_COMMANDS = [
+    BotCommand(command="start", description="Главный экран и меню"),
+    BotCommand(command="status", description="Статус радара и статистика за 24ч"),
+    BotCommand(command="channels", description="Список отслеживаемых каналов"),
+    BotCommand(command="later", description="Отложенные заказы"),
+    BotCommand(command="bots", description="Режим: все заказы / только боты"),
+    BotCommand(command="exchange", description="Скрыть или показать биржи"),
+    BotCommand(command="help", description="Как пользоваться радаром"),
+]
 
 
 def load_channels(cfg: Settings) -> list[str]:
@@ -114,16 +124,11 @@ async def main() -> None:
         radar.classifier.mode,
         "задан" if await owner.get() else "ждёт первого /start",
     )
-    await bot.set_my_commands(
-        [
-            BotCommand(command="start", description="Меню"),
-            BotCommand(command="status", description="Статус радара"),
-            BotCommand(command="later", description="Отложенные заказы"),
-            BotCommand(command="channels", description="Каналы"),
-            BotCommand(command="bots", description="Только боты / все темы"),
-            BotCommand(command="exchange", description="Скрыть/показать биржевые заказы"),
-        ]
-    )
+    try:
+        await bot.set_my_commands(BOT_COMMANDS)
+    except Exception as e:
+        log.warning("Не удалось обновить список команд бота: %s", e)
+
     n_back = await radar.backfill_contacts()
     if n_back:
         log.info("Контакты размечены у %d старых постов", n_back)

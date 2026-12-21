@@ -7,25 +7,26 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from radar.texts import ru
 
 
-def menu(hide_exchange: bool = False, bots_only: bool = True) -> InlineKeyboardMarkup:
+def menu(hide_exchange: bool = False, bots_only: bool = False) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(text=ru.BTN_STATUS, callback_data="m:status"),
-                InlineKeyboardButton(text=ru.BTN_LATER, callback_data="m:later"),
                 InlineKeyboardButton(text=ru.BTN_CHANNELS, callback_data="m:channels"),
+            ],
+            [
+                InlineKeyboardButton(text=ru.BTN_LATER, callback_data="m:later"),
+                InlineKeyboardButton(text=ru.BTN_HELP, callback_data="m:help"),
             ],
             [
                 InlineKeyboardButton(
                     text=ru.BTN_ALL_TOPICS if bots_only else ru.BTN_BOTS_ONLY,
                     callback_data="m:bots",
-                )
-            ],
-            [
+                ),
                 InlineKeyboardButton(
                     text=ru.BTN_SHOW_EXCHANGE if hide_exchange else ru.BTN_HIDE_EXCHANGE,
                     callback_data="m:exchange",
-                )
+                ),
             ],
         ]
     )

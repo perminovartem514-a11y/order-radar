@@ -56,12 +56,12 @@ def _post(**kw):
 
 def test_card_has_bucket_label_yes_button_and_draft_button():
     a = render_card(_post())
-    assert a.startswith(f"<b>🟢 Быстрый заказ</b> · {CAT_BOTS}")
+    assert a.startswith(f"🤖 <b>{CAT_BOTS}</b>") and "<blockquote>" in a
     kb_a = inline.card(7, "https://t.me/x/1", post=_post())
     assert kb_a.inline_keyboard[0][0].text == ru.BTN_YES_CHAT
     assert any(b.callback_data == "d:7" for row in kb_a.inline_keyboard for b in row)
     b_post = _post(bucket=BUCKET_B, category=CAT_DESIGN)
-    assert render_card(b_post).startswith(f"<b>🔵 Агентам</b> · {CAT_DESIGN}")
+    assert render_card(b_post).startswith(f"🔵 <b>Агентам</b> · 🎨 {CAT_DESIGN}")
     kb_b = inline.card(7, "https://t.me/x/1", post=b_post)
     assert not any((b.callback_data or "").startswith("d:") for row in kb_b.inline_keyboard for b in row)
     data = {b.callback_data for row in kb_a.inline_keyboard for b in row if b.callback_data}

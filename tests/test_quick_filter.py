@@ -151,7 +151,7 @@ def test_card_embeds_copyable_draft_and_yes_button():
     }
     draft = "Привет! Сделаю <бота> & API. Обсудим в переписке. Артём"
     html = render_card(post_direct, "new", draft=draft, draft_source="GigaChat")
-    assert "<pre>" in html and "</pre>" in html
+    assert "<code>" in html and "</code>" in html
     assert "&lt;бота&gt; &amp; API" in html
     assert "<бота>" not in html
     assert len(html) < 4096
