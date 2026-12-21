@@ -145,3 +145,43 @@ def test_card_embeds_copyable_draft_and_yes_button():
     kb_post = inline.card(10, post_no_contact["url"], post=post_no_contact)
     assert kb_post.inline_keyboard[0][0].text == ru.BTN_YES_POST
     assert kb_post.inline_keyboard[0][0].url == "https://t.me/metaboxwork/99"
+
+
+# --- Уточнение Тёмы 22.12: график/постоянная занятость vs разовый дедлайн ---
+SCHEDULE_REJECT = [
+    "Нужен Telegram-бот для записи. Работа по графику с 10 до 19, удалённо.",
+    "Нужен лендинг на Tilda, работать с 9:00 до 18:00, отчёт в конце дня",
+    "Ищем разработчика бота, график с 9:00 по 18:00 МСК",
+    "Нужен дизайнер карточек для WB, работа 10:00-19:00, удалёнка",
+    "Нужен верстальщик сайта, график 2/2",
+    "Нужен дизайнер баннеров, по будням, 4 часа в день",
+    "Нужен Telegram-бот, фиксированный график работы",
+    "Нужны карточки для Ozon, регулярные задачи, оплата ежемесячно",
+    "Нужен бот и ежемесячное сопровождение, ретейнер",
+    "Нужен дизайнер презентаций на постоянной основе",
+]
+DEADLINE_PASS = [
+    "Нужно сделать Telegram-бот для записи клиентов, сделать до пятницы, бюджет 15 000 ₽",
+    "Нужен лендинг на Tilda до 25 декабря, бюджет 10 000",
+    "Нужны 5 карточек товара для WB за 2–3 дня, фото есть",
+    "Нужна презентация в Figma, нужно к понедельнику",
+    "Нужен парсер на Python, срок сдачи до 20:00 завтра",
+]
+
+
+@pytest.mark.parametrize("text", SCHEDULE_REJECT)
+def test_schedule_and_recurring_rejected(text):
+    d = classify_bucket(text)
+    assert d.bucket == BUCKET_C, d
+
+
+@pytest.mark.parametrize("text", DEADLINE_PASS)
+def test_one_time_deadline_passes(text):
+    d = classify_bucket(text)
+    assert d.bucket == BUCKET_A, d
+
+
+def test_classifier_prompt_has_schedule_rule():
+    from radar.llm.prompts import SYSTEM_PROMPT
+
+    assert "с 9 до 18" in SYSTEM_PROMPT and "до пятницы" in SYSTEM_PROMPT
