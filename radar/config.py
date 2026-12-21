@@ -32,7 +32,7 @@ class Settings(BaseSettings):
 
     # --- Опрос каналов ---
     poll_interval_sec: int = Field(default=300, ge=30)  # раз в 5 минут
-    channel_delay_sec: float = Field(default=3.0, ge=0)  # пауза между каналами
+    channel_delay_sec: float = Field(default=1.5, ge=0)  # пауза между каналами (49 каналов укладываются в <150с)
     http_timeout_sec: float = Field(default=20.0, gt=0)  # полный дедлайн одного HTTP-запроса
     http_retries: int = Field(default=2, ge=0, le=5)
     channel_timeout_sec: float = Field(default=90.0, gt=0)  # дедлайн обработки одного канала

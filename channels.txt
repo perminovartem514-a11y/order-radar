@@ -1,28 +1,69 @@
 # Открытые бесплатные Telegram-каналы с разовыми онлайн-заказами (обновлено 22.12.2026).
-# Проверено реальным парсером t.me/s: лента открыта, есть свежие посты и прямые контакты.
-# Без freelance.tg (запрет Тёмы) и без релеев платных бирж.
+# Все каналы проверены реальным HTTP-запросом к t.me/s/<username>: лента открыта, есть свежие посты и прямые контакты.
+# Строго без freelance.tg (запрет Тёмы) и без релеев платных бирж (Kwork, FL.ru, Weblancer, LeadRadar).
 # Бот читает этот файл при каждом старте (radar/main.py: load_channels).
 
 # Биржа труда MetaBox
 metaboxwork
 
-# Разработка, боты, автоматизация, ИИ
+# Разработка, Telegram-боты, автоматизация, ИИ-агенты
 vakansii_tehspecialists
 vakansii_dev
 vakansii_tech
 rabota_v_ii
 aifreelancejob
+aicreative_jobs
+cgaifreelance
 digitaltender
+freevacanciesit
 
-# Дизайн, карточки маркетплейсов, креативы
+# Видео, монтаж, Reels/Shorts, моушн, CG
+editors_video
+searcheditorr
+flow_reels_jobs
+vakansii_reelsmaker
+reelsmakervacancy
+panteon_work
+motionhunter
+cgfreelance
+
+# Музыка, звук, озвучка, аудио, медиа
+sound_jobs
+dddwork
+rueventjob
+gamedevjob
+
+# Дизайн, карточки WB/Ozon, инфографика, презентации
 zakaz_design
 dsgn_vacancies
 designs_job
 designwork_vacansii
 wrkdesigners
+zakazi_designers
+vakansii_design
+mpdesigns
+designer_ru
+
+# Тексты, копирайтинг, сценарии, редактура
+copywriter_vacancies
+work_copywriters
+textodromo
+copy_go
+
+# Разовый SMM, креативы, таргет, digital
+vakansii_smm
+targetsmmvakansii
+digital_jobster
 
 # Общие фриланс-ленты с прямыми заказами
 freelancetaverna
 freelancebay
 freelancemirr
 freelancejobtop
+koteyka_freelancer
+freelancce
+frilans
+udafrii
+vakansi_rus
+freetasks
+normrabota
