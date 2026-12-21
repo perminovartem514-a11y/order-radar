@@ -94,7 +94,14 @@ def is_direct(post: dict[str, Any]) -> bool:
     return post.get("contact_kind") in ("direct", "other")
 
 
-def render_card(post: dict[str, Any], state: str = "new", until: datetime | None = None) -> str:
+def render_card(
+    post: dict[str, Any],
+    state: str = "new",
+    until: datetime | None = None,
+    *,
+    draft: str | None = None,
+    draft_source: str | None = None,
+) -> str:
     """state: new | remind | snoozed | taken | skipped."""
     title = make_title(post["text"])
     url = post["url"]
@@ -131,7 +138,16 @@ def render_card(post: dict[str, Any], state: str = "new", until: datetime | None
     if post.get("prefilter_reason"):
         meta.append(ru.CARD_WHY.format(why=esc(_cut(post["prefilter_reason"], 120))))
     parts += [""] + meta
-    return "\n".join(parts)[:4000]
+    text_out = "\n".join(parts)
+    if draft and state in ("new", "remind", "snoozed"):
+        src = esc(draft_source or "шаблон")
+        # Оставляем запас под теги <pre>, чтобы никогда не обрезать HTML посередине тега
+        max_draft = max(200, 3900 - len(text_out) - 90)
+        safe_draft = esc(draft.strip()[:max_draft])
+        block = ru.CARD_DRAFT_BLOCK.format(source=src, draft=safe_draft)
+        if len(text_out) + 2 + len(block) <= 4000:
+            text_out = f"{text_out}\n\n{block}"
+    return text_out[:4000]
 
 
 _USER_RE = re.compile(r"(?<![\w@/.])@([A-Za-z][A-Za-z0-9_]{3,31})\b")

@@ -87,14 +87,15 @@ async def cb_draft(callback: CallbackQuery, storage: Storage, radar) -> None:
 
     row_id = _row_id(callback.data)
     post = await storage.get_post(row_id) if row_id else None
-    if post is None or post.get("bucket") != "A":
+    if post is None:
         await safe_answer(callback, ru.CB_GONE)
         return
-    await safe_answer(callback, "Готовлю черновик…")
+    await safe_answer(callback, "Готовлю отклик…")
     text, source = await make_draft(post, getattr(radar.classifier, "llm", None))
     from radar.services.cards import esc
 
     await callback.message.answer(
-        ru.DRAFT_HEADER.format(source=source) + "\n\n" + esc(text), disable_web_page_preview=True
+        ru.DRAFT_HEADER.format(source=source) + "\n\n<pre>" + esc(text) + "</pre>",
+        disable_web_page_preview=True,
     )
     log.info("Черновик отклика показан владельцу: post=%s, %s", row_id, source)

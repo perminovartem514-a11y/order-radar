@@ -1,19 +1,28 @@
-# Каналы Радара: только IT-разработка (обновлено 20.12.2026).
-# Проверено реальным парсером t.me/s + фильтром бота (classify_bucket, IT_DEV_ONLY): лента открыта,
-# есть посты за последние 45 дней, есть заказы на разработку, которые фильтр пропускает.
-# Бот читает этот файл при каждом старте (radar/main.py: load_channels), таблица channels в БД — только статусы опроса.
-# Не добавлять: freelance.tg (freelancetg_*) — запрет Тёмы; релеи платных бирж (Kwork/FL.ru/freelancer.com),
-# LeadRadar (контакт только в платном сервисе), каналы штатных IT-вакансий (дают ложные срабатывания).
+# Открытые бесплатные Telegram-каналы с разовыми онлайн-заказами (обновлено 22.12.2026).
+# Проверено реальным парсером t.me/s: лента открыта, есть свежие посты и прямые контакты.
+# Без freelance.tg (запрет Тёмы) и без релеев платных бирж.
+# Бот читает этот файл при каждом старте (radar/main.py: load_channels).
 
-# Оставлены из прежнего списка (реально дают IT-заказы)
+# Биржа труда MetaBox
+metaboxwork
+
+# Разработка, боты, автоматизация, ИИ
 vakansii_tehspecialists
-zakaz_design
-freelancetaverna
-
-# Новые: заказы на разработку, сайты, ботов, техспецов/CRM, ИИ-разработку
 vakansii_dev
 vakansii_tech
-freelancebay
-digitaltender
 rabota_v_ii
+aifreelancejob
+digitaltender
+
+# Дизайн, карточки маркетплейсов, креативы
+zakaz_design
 dsgn_vacancies
+designs_job
+designwork_vacansii
+wrkdesigners
+
+# Общие фриланс-ленты с прямыми заказами
+freelancetaverna
+freelancebay
+freelancemirr
+freelancejobtop

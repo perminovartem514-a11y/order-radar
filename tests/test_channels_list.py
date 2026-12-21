@@ -4,17 +4,16 @@ from radar.config import BASE_DIR, Settings
 from radar.main import load_channels
 
 
-def test_channels_file_is_it_list_without_freelance_tg():
+def test_channels_file_valid_with_metabox_and_no_freelance_tg():
     channels = load_channels(Settings(_env_file=None, channels_file=BASE_DIR / "channels.txt"))
     assert channels, "список каналов пуст"
+    assert 12 <= len(channels) <= 18, f"ожидали 12–18 каналов, получили {len(channels)}"
     assert len(channels) == len(set(channels)), "дубли в channels.txt"
     assert all(c == c.lower() for c in channels)
     assert not any("freelancetg" in c or c == "freelance_tg" for c in channels), "freelance.tg запрещён"
-    for must in ("vakansii_tehspecialists", "vakansii_dev", "vakansii_tech"):
+    assert "metaboxwork" in channels, "биржа труда MetaBox (metaboxwork) должна быть в списке"
+    for must in ("vakansii_tehspecialists", "zakaz_design", "freelancetaverna", "rabota_v_ii"):
         assert must in channels
-    # чисто не-IT каналы из старого списка отключены
-    for gone in ("editors_video", "panteon_work", "flow_reels_jobs", "copywriter_vacancies", "motionhunter"):
-        assert gone not in channels
 
 
 def test_startup_reads_channels_from_file_not_db():

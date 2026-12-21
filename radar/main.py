@@ -19,6 +19,7 @@ from radar.keyboards import inline
 from radar.llm.factory import build_classifier
 from radar.logging_setup import setup_logging
 from radar.services.cards import is_direct, render_card
+from radar.services.drafts import make_draft
 from radar.services.classifier import OrderClassifier
 from radar.services.fetcher import ChannelFetcher
 from radar.services.lock import AlreadyRunning, acquire_single_instance
@@ -59,12 +60,13 @@ async def main() -> None:
     owner = OwnerService(storage, cfg.owner_chat_id)
 
     async def deliver(chat_id: int, row: dict, state: str) -> int:
+        draft_text, draft_source = await make_draft(row, getattr(radar.classifier, "llm", None))
         async with asyncio.timeout(cfg.telegram_send_timeout_sec):
             # со звуком — прямой контакт и напоминания; биржевые (с задержкой) — тихо
             silent = state != "remind" and not is_direct(row)
             msg = await bot.send_message(
                 chat_id,
-                render_card(row, state),
+                render_card(row, state, draft=draft_text, draft_source=draft_source),
                 reply_markup=inline.card(row["id"], row["url"], post=row),
                 disable_notification=silent,
             )

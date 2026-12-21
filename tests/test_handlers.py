@@ -50,7 +50,8 @@ async def test_snooze_and_list(storage, cfg):
     assert post["status"] == "snoozed" and post["snooze_until"]
     assert [r["id"] for r in await storage.snoozed()] == [rid]
     kb = cb.message.edit_text.await_args.kwargs["reply_markup"]
-    assert [b.text for b in kb.inline_keyboard[0]] == [ru.BTN_TAKE, ru.BTN_SKIP]
+    assert kb.inline_keyboard[0][0].text == ru.BTN_YES_POST
+    assert [b.text for b in kb.inline_keyboard[1]] == [ru.BTN_TAKE, ru.BTN_SKIP]
     # «Позже» второй раз — уже отмечено
     cb2 = fake_callback(f"l:{rid}")
     await cb_card(cb2, storage, cfg)

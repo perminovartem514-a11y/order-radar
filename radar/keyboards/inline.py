@@ -35,10 +35,21 @@ def back() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=ru.BTN_MENU, callback_data="m:home")]])
 
 
+def has_direct_chat(post: dict | None) -> bool:
+    return bool(post and post.get("contact_kind") == "direct" and post.get("contact_url"))
+
+
+def yes_row(url: str, post: dict | None) -> list[InlineKeyboardButton]:
+    """Главная кнопка «✅ Да — открыть чат» (прямой контакт) или «✅ Да — открыть пост»."""
+    if has_direct_chat(post):
+        return [InlineKeyboardButton(text=ru.BTN_YES_CHAT, url=post["contact_url"])]
+    return [InlineKeyboardButton(text=ru.BTN_YES_POST, url=url)]
+
+
 def write_row(post: dict | None) -> list[InlineKeyboardButton]:
-    """Кнопка «Написать @user» — только для прямого Telegram-контакта."""
-    if post and post.get("contact_kind") == "direct" and post.get("contact_url"):
-        return [InlineKeyboardButton(text=ru.BTN_WRITE.format(contact=post["contact"]), url=post["contact_url"])]
+    """Кнопка прямого Telegram-контакта."""
+    if has_direct_chat(post):
+        return [InlineKeyboardButton(text=ru.BTN_YES_CHAT, url=post["contact_url"])]
     return []
 
 
@@ -47,16 +58,21 @@ def card(row_id: int, url: str, *, snoozed: bool = False, post: dict | None = No
     if not snoozed:
         actions.append(InlineKeyboardButton(text=ru.BTN_SNOOZE, callback_data=f"l:{row_id}"))
     actions.append(InlineKeyboardButton(text=ru.BTN_SKIP, callback_data=f"x:{row_id}"))
-    rows = [write_row(post)] if write_row(post) else []
-    if post and post.get("bucket") == "A":  # «Могу взять сам» — кнопка черновика отклика
-        rows.append([InlineKeyboardButton(text=ru.BTN_DRAFT, callback_data=f"d:{row_id}")])
-    rows += [actions, [InlineKeyboardButton(text=ru.BTN_OPEN, url=url)]]
+    rows: list[list[InlineKeyboardButton]] = [yes_row(url, post), actions]
+    extra: list[InlineKeyboardButton] = []
+    if post and post.get("bucket") == "A":
+        extra.append(InlineKeyboardButton(text=ru.BTN_DRAFT, callback_data=f"d:{row_id}"))
+    if has_direct_chat(post):
+        extra.append(InlineKeyboardButton(text=ru.BTN_OPEN, url=url))
+    if extra:
+        rows.append(extra)
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def open_only(url: str, post: dict | None = None) -> InlineKeyboardMarkup:
-    rows = [write_row(post)] if write_row(post) else []
-    rows.append([InlineKeyboardButton(text=ru.BTN_OPEN, url=url)])
+    rows = [yes_row(url, post)]
+    if has_direct_chat(post):
+        rows.append([InlineKeyboardButton(text=ru.BTN_OPEN, url=url)])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 

@@ -2,7 +2,7 @@
 
 import pytest
 
-from radar.services.buckets import BUCKET_A, BUCKET_C, classify_bucket
+from radar.services.it_filter import it_dev_check
 
 PASS = [
     "Нужен Telegram-бот для записи клиентов, бюджет 20 000",
@@ -26,9 +26,9 @@ FAIL = [
 
 @pytest.mark.parametrize("text", PASS)
 def test_it_orders_pass(text):
-    assert classify_bucket(text).bucket == BUCKET_A, classify_bucket(text)
+    assert it_dev_check(text)[0] is True, it_dev_check(text)
 
 
 @pytest.mark.parametrize("text", FAIL)
 def test_non_it_rejected(text):
-    assert classify_bucket(text).bucket == BUCKET_C, classify_bucket(text)
+    assert it_dev_check(text)[0] is False, it_dev_check(text)
