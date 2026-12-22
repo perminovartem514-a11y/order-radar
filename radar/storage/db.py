@@ -100,7 +100,7 @@ class Storage:
         """Добавляет недостающие колонки (данные не трогаем)."""
         cur = await self.db.execute("PRAGMA table_info(posts)")
         have = {r["name"] for r in await cur.fetchall()}
-        for col in ("contact_kind", "contact", "contact_url", "contact_source", "bucket"):
+        for col in ("contact_kind", "contact", "contact_url", "contact_source", "bucket", "draft_text"):
             if col not in have:
                 await self.db.execute(f"ALTER TABLE posts ADD COLUMN {col} TEXT")
 
@@ -174,6 +174,11 @@ class Storage:
             "UPDATE posts SET contact_kind = ?, contact = ?, contact_url = ?, contact_source = ? WHERE id = ?",
             (kind, contact, url, source, row_id),
         )
+        await self.db.commit()
+
+    async def save_draft(self, row_id: int, draft_text: str | None) -> None:
+        """Запоминает отклик, показанный в карточке, чтобы кнопка «✅ Взять» подставила тот же текст."""
+        await self.db.execute("UPDATE posts SET draft_text = ? WHERE id = ?", (draft_text, row_id))
         await self.db.commit()
 
     async def posts_without_contact(self) -> list[dict[str, Any]]:

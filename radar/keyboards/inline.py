@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
+from radar.services.reply_link import reply_chat_url
 from radar.texts import ru
 
 
@@ -40,11 +41,32 @@ def has_direct_chat(post: dict | None) -> bool:
     return bool(post and post.get("contact_kind") == "direct" and post.get("contact_url"))
 
 
+def chat_url_with_reply(post: dict | None) -> str | None:
+    """Чат клиента с подставленным откликом из карточки (posts.draft_text) или None."""
+    if not post:
+        return None
+    return reply_chat_url(post, post.get("draft_text"))
+
+
 def yes_row(url: str, post: dict | None) -> list[InlineKeyboardButton]:
-    """Главная кнопка «✅ Да — открыть чат» (прямой контакт) или «✅ Да — открыть пост»."""
+    """Главная кнопка «✅ Да — открыть чат» (прямой контакт) или «✅ Да — открыть пост».
+
+    Для прямого контакта, если можно, сразу подставляет отклик в поле ввода чата.
+    """
     if has_direct_chat(post):
-        return [InlineKeyboardButton(text=ru.BTN_YES_CHAT, url=post["contact_url"])]
+        return [InlineKeyboardButton(text=ru.BTN_YES_CHAT, url=chat_url_with_reply(post) or post["contact_url"])]
     return [InlineKeyboardButton(text=ru.BTN_YES_POST, url=url)]
+
+
+def take_button(row_id: int, post: dict | None) -> InlineKeyboardButton:
+    """«✅ Взять»: ссылка на чат клиента с откликом в поле ввода, иначе прежняя callback-кнопка.
+
+    Ссылка-кнопка не сообщает боту о нажатии, поэтому рядом остаётся «☑️ Взял» для отметки статуса.
+    """
+    link = chat_url_with_reply(post) if has_direct_chat(post) else None
+    if link:
+        return InlineKeyboardButton(text=ru.BTN_TAKE, url=link)
+    return InlineKeyboardButton(text=ru.BTN_TAKE, callback_data=f"t:{row_id}")
 
 
 def write_row(post: dict | None) -> list[InlineKeyboardButton]:
@@ -55,7 +77,10 @@ def write_row(post: dict | None) -> list[InlineKeyboardButton]:
 
 
 def card(row_id: int, url: str, *, snoozed: bool = False, post: dict | None = None) -> InlineKeyboardMarkup:
-    actions = [InlineKeyboardButton(text=ru.BTN_TAKE, callback_data=f"t:{row_id}")]
+    take = take_button(row_id, post)
+    actions = [take]
+    if take.url:
+        actions.append(InlineKeyboardButton(text=ru.BTN_MARK_TAKEN, callback_data=f"t:{row_id}"))
     if not snoozed:
         actions.append(InlineKeyboardButton(text=ru.BTN_SNOOZE, callback_data=f"l:{row_id}"))
     actions.append(InlineKeyboardButton(text=ru.BTN_SKIP, callback_data=f"x:{row_id}"))

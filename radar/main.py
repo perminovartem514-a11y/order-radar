@@ -71,6 +71,9 @@ async def main() -> None:
 
     async def deliver(chat_id: int, row: dict, state: str) -> int:
         draft_text, draft_source = await make_draft(row, getattr(radar.classifier, "llm", None))
+        # сохраняем показанный отклик: кнопка «✅ Взять» подставит в чат именно его
+        await storage.save_draft(row["id"], draft_text)
+        row = {**row, "draft_text": draft_text}
         async with asyncio.timeout(cfg.telegram_send_timeout_sec):
             # со звуком — прямой контакт и напоминания; биржевые (с задержкой) — тихо
             silent = state != "remind" and not is_direct(row)

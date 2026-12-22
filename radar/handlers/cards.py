@@ -58,7 +58,7 @@ async def cb_card(callback: CallbackQuery, storage: Storage, cfg) -> None:
             return
         await safe_answer(callback, ru.CB_SNOOZED.format(until=fmt_msk(until, with_date=False)))
         kb = inline.card(row_id, post["url"], snoozed=True, post=post)
-        await _edit(callback, render_card(post, "snoozed", until), kb)
+        await _edit(callback, render_card(post, "snoozed", until, draft=post.get("draft_text")), kb)
 
     elif action == "x":
         if not await storage.transition(row_id, ("sent", "snoozed"), "cancelled"):
@@ -73,7 +73,7 @@ async def cb_card(callback: CallbackQuery, storage: Storage, cfg) -> None:
             return
         await safe_answer(callback)
         msg = await callback.message.answer(
-            render_card(post, "snoozed", parse_iso(post.get("snooze_until"))),
+            render_card(post, "snoozed", parse_iso(post.get("snooze_until")), draft=post.get("draft_text")),
             reply_markup=inline.card(row_id, post["url"], snoozed=True, post=post),
             disable_web_page_preview=True,
         )
@@ -93,8 +93,18 @@ async def cb_draft(callback: CallbackQuery, storage: Storage, radar) -> None:
     await safe_answer(callback, "Готовлю отклик…")
     text, source = await make_draft(post, getattr(radar.classifier, "llm", None))
 
-    await callback.message.answer(
-        ru.DRAFT_HEADER.format(source=esc(source)) + "\n\n<code>" + esc(text) + "</code>",
-        disable_web_page_preview=True,
-    )
+    await storage.save_draft(row_id, text)
+    post = {**post, "draft_text": text}
+    # обновляем саму карточку: показанный отклик и ссылка в «✅ Взять» — один и тот же новый текст
+    status = post.get("status")
+    if status in ("sent", "snoozed"):
+        state = "snoozed" if status == "snoozed" else "new"
+        until = parse_iso(post.get("snooze_until")) if state == "snoozed" else None
+        kb = inline.card(row_id, post["url"], snoozed=state == "snoozed", post=post)
+        await _edit(callback, render_card(post, state, until, draft=text), kb)
+    else:
+        await callback.message.answer(
+            ru.DRAFT_HEADER.format(source=esc(source)) + "\n\n<code>" + esc(text) + "</code>",
+            disable_web_page_preview=True,
+        )
     log.info("Черновик отклика показан владельцу: post=%s, %s", row_id, source)
