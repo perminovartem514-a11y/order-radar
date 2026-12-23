@@ -12,20 +12,11 @@ vakansii_dev
 vakansii_tech
 rabota_v_ii
 aifreelancejob
-aicreative_jobs
 cgaifreelance
 digitaltender
 freevacanciesit
 
-# Видео, монтаж, Reels/Shorts, моушн, CG
-editors_video
-searcheditorr
-flow_reels_jobs
-vakansii_reelsmaker
-reelsmakervacancy
-panteon_work
-motionhunter
-cgfreelance
+# (видео/Reels-каналы убраны 23.12.2026: Тёма не берёт видео)
 
 # Музыка, звук, озвучка, аудио, медиа
 sound_jobs
@@ -50,10 +41,7 @@ work_copywriters
 textodromo
 copy_go
 
-# Разовый SMM, креативы, таргет, digital
-vakansii_smm
-targetsmmvakansii
-digital_jobster
+# (SMM-каналы убраны 23.12.2026: Тёма не берёт SMM)
 
 # Общие фриланс-ленты с прямыми заказами
 freelancetaverna
