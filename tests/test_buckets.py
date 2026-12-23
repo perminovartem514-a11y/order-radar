@@ -5,7 +5,16 @@ from __future__ import annotations
 import pytest
 
 from radar.keyboards import inline
-from radar.services.buckets import BUCKET_A, BUCKET_B, BUCKET_C, CAT_AI, CAT_BOTS, CAT_DESIGN, CAT_IMG, classify_bucket, is_you_tone
+from radar.services.buckets import (
+    BUCKET_A,
+    BUCKET_B,
+    BUCKET_C,
+    CAT_AI,
+    CAT_BOTS,
+    CAT_DESIGN,
+    classify_bucket,
+    is_you_tone,
+)
 from radar.services.cards import render_card
 from radar.services.drafts import template_draft
 from radar.texts import ru
@@ -20,7 +29,7 @@ def test_a_categories_synthetic():
     "text,bucket",
     [
         ("Нужен mini app в Telegram для записи клиентов, бюджет 30 000 ₽", BUCKET_A),
-        ("Ищу специалиста: сделать 20 картинок через нейросеть Midjourney", BUCKET_A),
+        ("Ищу специалиста: сделать 20 картинок через нейросеть Midjourney", BUCKET_C),
         ("Нужен сложный интернет-магазин на Битриксе с интеграцией 1С", BUCKET_C),
         ("Требуется копирайтер для написания статей, оплата за статью", BUCKET_A),
         ("Привет! Меня зовут Иван, я дизайнер, ищу заказы, портфолио по ссылке", BUCKET_C),
@@ -80,4 +89,4 @@ def test_metabox_rules():
     assert classify_bucket("Я СПЕЦИАЛИСТ\nAI-креатор, делаю ролики", "metaboxwork").bucket == BUCKET_C
     assert classify_bucket("ЕСТЬ РАБОТА\nSMM-менеджер на ведение соцсетей и 30 постов в месяц #smm@metaboxwork", "metaboxwork").bucket == BUCKET_C
     d = classify_bucket("ЕСТЬ РАБОТА\nСделать серию ИИ-картинок для бренда #aiкреатор@metaboxwork", "metaboxwork")
-    assert d.bucket == BUCKET_A and d.category == CAT_IMG
+    assert d.bucket == BUCKET_C

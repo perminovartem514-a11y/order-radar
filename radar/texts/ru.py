@@ -10,7 +10,7 @@ START_CAPTION = (
     "</blockquote>\n\n"
     "Новые заказы приходят автоматически. Выбери раздел ниже:"
 )
-START_MODE_ALL = "Все быстрые разовые заказы"
+START_MODE_ALL = "Разовые заказы (без SMM, видео и фото)"
 START_MODE_BOTS = "Только Telegram-боты"
 START_NEW_OWNER = "\n\n🔐 <i>Теперь бот отвечает только тебе.</i>"
 
@@ -39,7 +39,7 @@ BTN_ALL_TOPICS = "🎯 Все заказы"
 CB_EXCHANGE_HIDDEN = "Биржевые заказы скрыты: приходят только с прямым контактом"
 CB_EXCHANGE_SHOWN = "Биржевые заказы снова приходят (без звука)"
 CB_BOTS_ONLY = "Режим: только заказы на Telegram-боты"
-CB_ALL_TOPICS = "Режим: все быстрые разовые заказы"
+CB_ALL_TOPICS = "Режим: разовые заказы (без SMM, видео и фото)"
 
 CARD_HEADER_NEW = "{icon} <b>{category}</b>"
 CARD_HEADER_BUCKET_B = "🔵 <b>Агентам</b> · {icon} {category}"

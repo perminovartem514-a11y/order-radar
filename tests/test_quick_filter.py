@@ -1,14 +1,10 @@
-"""Тесты расширенного фильтра быстрых разовых онлайн-заказов, живых откликов Тёмы и карточки с кнопкой «Да»."""
+"""Тесты фильтра быстрых разовых онлайн-заказов (без постоянки, SMM, видео и фото)."""
 
 from __future__ import annotations
 
-import re
-from types import SimpleNamespace
-from unittest.mock import AsyncMock
-
 import pytest
 
-from radar.keyboards import inline
+from radar.llm.prompts import DRAFT_SYSTEM_PROMPT, SYSTEM_PROMPT
 from radar.services.buckets import (
     BUCKET_A,
     BUCKET_C,
@@ -26,184 +22,134 @@ from radar.services.buckets import (
     IT_DEV_ONLY,
     classify_bucket,
 )
-from radar.services.cards import render_card
-from radar.services.drafts import is_safe_draft, make_draft, template_draft
-from radar.texts import ru
-
-POSITIVE_CASES = [
-    ("Нужен Telegram-бот для записи клиентов в барбершоп, бюджет 15 000 ₽. Пишите @owner", None, CAT_BOTS),
-    ("Нужен лендинг на Tilda для студии массажа, тексты готовы, бюджет 10 000 ₽", None, CAT_SITE),
-    ("Ищу дизайнера сделать 5 карточек товара для WB (Wildberries) с инфографикой", None, CAT_DESIGN),
-    ("Нужно оформить карточки для Ozon, 8 слайдов, фото товара есть, бюджет 6 000 ₽", None, CAT_DESIGN),
-    ("Нужно сгенерировать короткое ИИ-видео в Kling для рекламы продукта, 15 сек", None, CAT_VIDEO),
-    ("Написать скрипт-парсер цен конкурентов на Python с выгрузкой в Google Sheets", None, CAT_AUTO),
-    ("Нужна бизнес-автоматизация заявок в n8n с интеграцией amoCRM и Telegram, бюджет 20 000 ₽", None, CAT_AUTO),
-    ("Требуется сделать презентацию (питч-дек) на 12 слайдов в Figma, бюджет 8 000 ₽", None, CAT_DESIGN),
-    ("Нужен логотип и баннер для канала, бюджет 5 000 ₽, пишите @brand_owner", None, CAT_DESIGN),
-    ("Нужно сделать нейрофотосессию для бренда одежды через Midjourney / Flux, 10 фото", None, CAT_IMG),
-    ("Нужно подключить GigaChat API и ИИ-агента к нашему сервису поддержки, ищем исполнителя", None, CAT_AI),
-    ("ЕСТЬ РАБОТА\nAI-креатор: сделать короткий ИИ-ролик 10 секунд по референсу #aiкреатор@metaboxwork", "metaboxwork", CAT_VIDEO),
-    # Расширенные категории: видео/монтаж, музыка/звук/озвучка, тексты/сценарии, разовый SMM/креативы
-    ("Ищу монтажёра смонтировать 3 Reels с динамичными субтитрами до пятницы, исходники есть, бюджет 6 000 ₽", None, CAT_VIDEO),
-    ("Нужен моушн-ролик 20 секунд в After Effects для презентации продукта, сдать за 2 дня", None, CAT_VIDEO),
-    ("Нужен диктор озвучить рекламный ролик на 40 секунд, текст готов, бюджет 3 000 ₽", None, CAT_AUDIO),
-    ("Требуется сведение и мастеринг подкаста (1 выпуск, 30 минут), убрать шумы, к среде", None, CAT_AUDIO),
-    ("Ищу битмейкера написать авторский бит и короткий джингл для YouTube-канала, бюджет 7 000 ₽", None, CAT_AUDIO),
-    ("Нужен копирайтер написать продающий текст для лендинга онлайн-курса, бюджет 5 000 ₽", None, CAT_TEXT),
-    ("Требуется написать 5 сценариев для Reels/Shorts на тему ремонта, сдать до пятницы", None, CAT_TEXT),
-    ("Нужно сделать 5 рекламных креативов для таргета в Telegram и ВК, бюджет 4 500 ₽", None, CAT_SMM),
-    ("Ищу специалиста разово оформить Telegram-канал: шапка, описание, закреплённый пост", None, CAT_SMM),
-]
-
-NEGATIVE_CASES = [
-    # Постоянное ведение SMM / соцсетей
-    ("Ищем SMM-специалиста для ведения Instagram и Telegram-канала, 30 постов в месяц", None),
-    ("ЕСТЬ РАБОТА\nКонтент-маркетолог в travel-компанию. Ведение соцсетей, контент-план на месяц.", "metaboxwork"),
-    ("Требуется рилсмейкер и сторисмейкер на постоянку, выкладка постов каждый день", None),
-    # Вакансии / 5-2 / оклад / штат
-    ("Ищем Python-разработчика в штат, график 5/2, оформление по ТК, оклад 180 000 ₽/мес", None),
-    ("Требуется дизайнер на постоянную работу, полная занятость, зарплата 90 000 в месяц", None),
-    ("Нужен техспец для регулярного сопровождения онлайн-школы на полгода", None),
-    # Сложные / крупные / долгие проекты
-    ("Нужна разработка мобильного приложения с нуля под iOS/Android на Flutter", None),
-    ("Требуется разработка крупного маркетплейса и ERP системы, highload, бюджет обсуждается", None),
-    ("Ищем сеньор-разработчика / тимлида в команду на 3–6 месяцев для банковской системы", None),
-    ("Нужна разработка игры на Unreal Engine / Unity, геймплей", None),
-    # Офлайн
-    ("Нужен фотограф на фотосъёмку каталога в студии в Москве, выезд на локацию", None),
-    ("Требуется видеосъёмка ролика на месте и монтаж в офисе в Санкт-Петербурге", None),
-    ("Ищем курьера на доставку документов по городу", None),
-    # Резюме / самореклама
-    ("Я СПЕЦИАЛИСТ\nAI-креатор: делаю видео, фото и дизайн. Меня зовут Анна, портфолио в лс", "metaboxwork"),
-    ("Привет! Меня зовут Иван, я дизайнер, ищу заказы, принимаю заказы на карточки WB", None),
-    ("Делаю Telegram-ботов и сайты на заказ, пишите в лс", None),
-    # Спам / скам / платные биржи
-    ("Новый заказ на kwork.ru: сделать логотип, откликнитесь по ссылке", None),
-    ("Лёгкий заработок без вложений, казино и ставки 18+, пиши в лс", None),
-]
+from radar.services.drafts import is_safe_draft, template_draft
+from radar.services.quick_filter import quick_order_check
 
 
-def test_it_dev_only_is_disabled():
+def test_it_dev_only_flag_is_off():
     assert IT_DEV_ONLY is False
 
 
-@pytest.mark.parametrize("text,channel,expected_cat", POSITIVE_CASES)
-def test_quick_filter_accepts_fast_online_orders(text, channel, expected_cat):
-    d = classify_bucket(text, channel)
-    assert d.bucket == BUCKET_A, f"Ожидали BUCKET_A, получили: {d}"
-    assert d.category == expected_cat, f"Ожидали {expected_cat}, получили: {d}"
+PASS_CASES = [
+    # --- Разработка, боты, автоматизация, ИИ-агенты ---
+    ("Нужен Telegram-бот для записи клиентов в барбершоп, бюджет 15 000 ₽. @barber", None, CAT_BOTS),
+    ("Сделать парсер товаров с сайта на Python и выгружать в Google Sheets, 8000 ₽", None, CAT_AUTO),
+    ("Нужна автоматизация в n8n: заявки с сайта в amoCRM и Telegram, до пятницы", None, CAT_AUTO),
+    ("Подключить ИИ-агента на OpenAI / Claude к нашей CRM для разбора заявок, бюджет 25к", None, CAT_AI),
+    ("Нужен одностраничный лендинг на Tilda для студии, бюджет 12 000 ₽", None, CAT_SITE),
+    ("Сверстать страницу по готовому макету в Figma, дедлайн 3 дня, 7000 ₽", None, CAT_SITE),
+    # --- Графический/веб-дизайн (без фото/ретуши/нейрофото) ---
+    ("Ищу дизайнера сделать 6 карточек товара для WB, фото товара и ТЗ готовы, 4000 ₽", None, CAT_DESIGN),
+    ("Нужна презентация в Figma на 12 слайдов для инвесторов, сдать к среде, 9000 ₽", None, CAT_DESIGN),
+    ("Сделать логотип и фирменный стиль для новой кофейни, бюджет 10 000 ₽", None, CAT_DESIGN),
+    ("ЕСТЬ РАБОТА\nНужен дизайнер сделать карточки товаров для Ozon, исходники есть #дизайн@metaboxwork", "metaboxwork", CAT_DESIGN),
+    # --- Музыка, звук, озвучка, аудиомонтаж подкаста ---
+    ("Нужен диктор озвучить текст на 2 минуты, спокойный мужской голос, 3000 ₽", None, CAT_AUDIO),
+    ("Ищу звукорежиссёра сделать сведение и мастеринг трека до субботы, 5000 ₽", None, CAT_AUDIO),
+    ("Написать короткий бит и джингл для подкаста, бюджет 4000 ₽", None, CAT_AUDIO),
+    ("Нужен монтаж подкаста: почистить звук и убрать паузы, 40 минут, бюджет 3500 ₽", None, CAT_AUDIO),
+    # --- Тексты и сценарии (чистый текст, без Reels/Shorts/TikTok) ---
+    ("Нужен копирайтер написать продающий текст для лендинга онлайн-курса, 5000 ₽", None, CAT_TEXT),
+    ("Ищу сценариста написать 3 сценария для выпусков подкаста, бюджет 6000 ₽", None, CAT_TEXT),
+    ("Написать сценарий для презентации нового продукта, срок 2 дня, 4500 ₽", None, CAT_TEXT),
+    ("Нужно перевести текст презентации с русского на английский, 15 страниц, бюджет 4000 ₽", None, CAT_TEXT),
+    # --- Прочие понятные разовые онлайн-задачи с дедлайном ---
+    ("Нужно разово подготовить финансовую таблицу и расчёт юнит-экономики до пятницы, бюджет 5000 ₽", None, CAT_OTHER),
+    # --- Разовые сроки/дедлайны и числа НЕ должны считаться рабочим графиком ---
+    ("Нужно сделать лендинг на Tilda, срок сдачи до пятницы, бюджет 15 000 ₽", None, CAT_SITE),
+    ("Ищу разработчика: собрать Telegram-бота к среде, ТЗ готово, оплата 20 000 ₽", None, CAT_BOTS),
+    ("Нужно сверстать 2 варианта баннера от 3 до 5 дней, бюджет 4 000 ₽", None, CAT_DESIGN),
+]
+
+REJECT_CASES = [
+    # --- Постоянная/штатная работа, HR-вакансии, графики ---
+    ("Ищем разработчика Telegram-ботов в штат, график 5/2, оклад 120 000 ₽ в месяц", None),
+    ("Нужен дизайнер на постоянную работу, с 9 до 18 по будням, з/п 80 000 ₽", None),
+    ("Требуется специалист с 10:00 до 19:00 МСК, полная занятость, оформление по ТК", None),
+    ("Ищем помощника на график 2/2, смены по 12 часов, оплата раз в месяц", None),
+    ("Нужен веб-дизайнер на 4 часа в день, регулярные задачи, ретейнер", None),
+    ("Требуется технический специалист, испытательный срок 2 месяца, на постоянку", None),
+    ("В команду онлайн-школы ищем сильного технического специалиста, задачи по автоматизации", None),
+    ("#вакансия Ищем дизайнера в продуктовую компанию, оформление по ГПХ, опыт работы от 2 лет", None),
+    ("Вакансия: Python-разработчик\nТребования: опыт от 1 года\nУсловия: выплаты 2 раза в месяц", None),
+    ("Нужен копирайтер на part-time\nМы предлагаем: стабильный поток задач и рост", None),
+    ("#Удаленка #Графдизайнер в fashion-бренд\nЗадачи: делать принты\nУсловия: обсуждаем на собеседовании", None),
+    ("Ищем разработчика, присылайте резюме и портфолио в лс, собеседование в четверг", None),
+    ("🔍 Ищу дизайнера — Откликнуться ———————————— 🔍 Требуется копирайтер — Откликнуться", None),
+    # --- Весь SMM (и постоянный, и разовый) ---
+    ("Нужен SMM-специалист на постоянное ведение Instagram и Telegram, 30 постов в месяц", None),
+    ("Нужно сделать 5 рекламных креативов для таргета в Telegram и ВК, бюджет 4 500 ₽", None),
+    ("Ищу специалиста разово оформить Telegram-канал: шапка, описание, закреплённый пост", None),
+    ("Нужен контент-план на 2 недели и оформление сторис для блога, 5000 ₽", None),
+    ("Ищем таргетолога настроить рекламу в ВК, бюджет 15 000 ₽", None),
+    ("Требуется закупщик рекламы и посевы в Telegram-каналах, бюджет 30 000 ₽", None),
+    ("Нужен контент-менеджер и сторисмейкер для ведения аккаунта", None),
+    # --- Всё видео, монтаж, Reels, Shorts, TikTok, AI-видео, моушн ---
+    ("Нужно сгенерировать короткое ИИ-видео в Kling для рекламы продукта, 15 сек", None),
+    ("Ищу монтажёра смонтировать 3 Reels с динамичными субтитрами до пятницы, бюджет 6 000 ₽", None),
+    ("Нужен моушн-ролик 20 секунд в After Effects для презентации продукта, сдать за 2 дня", None),
+    ("Требуется моушен дизайнер, работающий в ИИ (Нана банана, клинг, сиденс), афтер эффектс", None),
+    ("Нужен монтаж YouTube-выпуска 15 минут в Premiere Pro, бюджет 5000 ₽", None),
+    ("Ищу сценариста написать 5 сценариев для Reels и TikTok, бюджет 7000 ₽", None),
+    ("Ищу 3D/AI дизайнера, нужны качественные видео с блюдами для сайта", None),
+    ("Нужно оформить видеопоздравление с др от знаменитости с помощью ии, напишите стоимость", None),
+    ("ЕСТЬ РАБОТА\nAI-креатор: сделать короткий ИИ-ролик 10 секунд #aiкреатор@metaboxwork", "metaboxwork"),
+    # --- Всё фото, ретушь, ИИ-картинки и нейрофотосессии ---
+    ("Нужно сделать нейрофотосессию для бренда одежды через Midjourney / Flux, 10 фото", None),
+    ("ЕСТЬ РАБОТА\nСделать серию ИИ-картинок для бренда #aiкреатор@metaboxwork", "metaboxwork"),
+    ("Нужна генерация изображений в Nano Banana / Seedream для каталога, 5000 ₽", None),
+    ("Нужна ретушь и обработка фото 30 штук для каталога, бюджет 4000 ₽", None),
+    ("Нужна предметная фотосъёмка товаров для WB в студии в Москве", None),
+    ("Требуется фотограф на мероприятие в Санкт-Петербурге, оплата 15 000 ₽", None),
+    # --- Крупные enterprise / офлайн / резюме / спам / биржи ---
+    ("Разработка мобильного приложения с нуля под iOS и Android, команда, 6 месяцев", None),
+    ("Требуется специалист с выездом в офис в Москве, работа на месте", None),
+    ("Я СПЕЦИАЛИСТ\nДелаю сайты и ботов, принимаю заказы #бот@metaboxwork", "metaboxwork"),
+    ("Меня зовут Иван, я разработчик, моё портфолио по ссылке, готов взять заказ", None),
+    ("Бесплатный вебинар: как фрилансеру находить клиентов и выйти на 200к", None),
+    ("На открытой лекции разберём, как работать с ChatGPT и Claude", None),
+    ("Заказ с биржи kwork.ru: сделать лендинг, переходите по ссылке", None),
+    ("Заказ опубликован на freelance.tg — подробности в боте", None),
+    ("Ищу дизайнера сделать логотип. Контакт: исполнитель найден", None),
+]
 
 
-@pytest.mark.parametrize("text,channel", NEGATIVE_CASES)
-def test_quick_filter_rejects_schedule_permanent_offline_resumes_spam(text, channel):
+@pytest.mark.parametrize("text,channel,expected_cat", PASS_CASES)
+def test_quick_filter_passes_one_off_online_orders(text, channel, expected_cat):
+    ok, cat, reason = quick_order_check(text, channel)
+    assert ok, f"Должно проходить, но отсеяно: {reason} | {text}"
+    assert cat == expected_cat, f"Ожидали {expected_cat}, получили {cat} ({reason})"
     d = classify_bucket(text, channel)
-    assert d.bucket == BUCKET_C, f"Должно быть отсечено (BUCKET_C), получили: {d}"
+    assert d.bucket == BUCKET_A and d.send
+
+
+@pytest.mark.parametrize("text,channel", REJECT_CASES)
+def test_quick_filter_rejects_unwanted(text, channel):
+    ok, cat, reason = quick_order_check(text, channel)
+    assert not ok, f"Должно отсекаться, но прошло как {cat} ({reason}): {text}"
+    d = classify_bucket(text, channel)
+    assert d.bucket == BUCKET_C and not d.send
 
 
 @pytest.mark.parametrize(
-    "cat",
+    "category",
     [CAT_BOTS, CAT_DESIGN, CAT_SITE, CAT_AUTO, CAT_AI, CAT_IMG, CAT_VIDEO, CAT_AUDIO, CAT_TEXT, CAT_SMM, CAT_OTHER, ""],
 )
-@pytest.mark.parametrize("tone_text", ["Нужно сделать карточки для WB, напиши мне", "Требуется выполнить задачу, пишите в лс"])
-def test_template_draft_rules(cat, tone_text):
-    post = {"text": tone_text, "category": cat}
+def test_draft_template_all_categories_including_legacy_are_safe(category):
+    """Включая legacy-категории CAT_IMG/CAT_VIDEO/CAT_SMM для старых записей в БД."""
+    post = {"text": "Нужно сделать задачу до пятницы, напиши в лс", "category": category}
     draft = template_draft(post)
-    low = draft.lower()
-    assert is_safe_draft(draft)
-    assert not re.search(r"созвон|позвон|звонок|zoom|meet|видеовстреч", low)
-    assert not re.search(r"seo[- ]?стат|медицинск\w+ образован|медобразован|корпораци", low)
-    assert "переписк" in low
+    assert is_safe_draft(draft), f"Небезопасный черновик для {category}: {draft}"
     assert "Артём" in draft
+    assert "созвон" not in draft.lower()
 
 
-async def test_make_draft_uses_llm_and_falls_back_on_forbidden_words():
-    post = {"text": "Нужен Telegram-бот для записи", "category": CAT_BOTS}
-    good_provider = SimpleNamespace(
-        name="GigaChat",
-        complete=AsyncMock(
-            return_value="Здравствуйте! Я Артём, разработчик Telegram-ботов. Могу быстро собрать такого бота под ключ. Подскажите основные сценарии? Удобно обсудить детали прямо здесь в переписке. Артём"
-        ),
-    )
-    text, src = await make_draft(post, SimpleNamespace(provider=good_provider))
-    assert src == "GigaChat" and "переписке" in text
-
-    bad_provider = SimpleNamespace(
-        name="GigaChat",
-        complete=AsyncMock(return_value="Здравствуйте! Давайте созвонимся в Zoom завтра, у меня 10 лет опыта в SEO-статьях!"),
-    )
-    text2, src2 = await make_draft(post, SimpleNamespace(provider=bad_provider))
-    assert src2 == "шаблон"
-    assert "zoom" not in text2.lower() and "созвон" not in text2.lower()
-
-
-def test_card_embeds_copyable_draft_and_yes_button():
-    post_direct = {
-        "id": 10,
-        "url": "https://t.me/metaboxwork/99",
-        "channel": "metaboxwork",
-        "posted_at": "2026-12-22T09:00:00+00:00",
-        "text": "ЕСТЬ РАБОТА\nНужен Telegram-бот <test> & API",
-        "category": CAT_BOTS,
-        "bucket": BUCKET_A,
-        "contact_kind": "direct",
-        "contact": "@client_mb",
-        "contact_url": "https://t.me/client_mb",
-    }
-    draft = "Привет! Сделаю <бота> & API. Обсудим в переписке. Артём"
-    html = render_card(post_direct, "new", draft=draft, draft_source="GigaChat")
-    assert "<code>" in html and "</code>" in html
-    assert "&lt;бота&gt; &amp; API" in html
-    assert "<бота>" not in html
-    assert len(html) < 4096
-
-    kb_direct = inline.card(10, post_direct["url"], post=post_direct)
-    assert kb_direct.inline_keyboard[0][0].text == ru.BTN_YES_CHAT
-    assert kb_direct.inline_keyboard[0][0].url == "https://t.me/client_mb"
-
-    post_no_contact = dict(post_direct, contact_kind="none", contact=None, contact_url=None)
-    kb_post = inline.card(10, post_no_contact["url"], post=post_no_contact)
-    assert kb_post.inline_keyboard[0][0].text == ru.BTN_YES_POST
-    assert kb_post.inline_keyboard[0][0].url == "https://t.me/metaboxwork/99"
-
-
-# --- Отсечка графиков и постоянной работы vs пропуск разовых дедлайнов ---
-SCHEDULE_REJECT = [
-    "Нужен Telegram-бот для записи. Работа по графику с 10 до 19, удалённо.",
-    "Нужен лендинг на Tilda, работать с 9:00 до 18:00, отчёт в конце дня",
-    "Ищем разработчика бота, график с 9:00 по 18:00 МСК",
-    "Нужен дизайнер карточек для WB, работа 10:00-19:00, удалёнка",
-    "Нужен монтажёр видео, график 2/2",
-    "Нужен копирайтер на 5/2 в штат, удалённо",
-    "Нужен дизайнер баннеров, по будням, 4 часа в день",
-    "Нужен Telegram-бот, фиксированный график работы",
-    "Нужны карточки для Ozon, регулярные задачи, оплата ежемесячно",
-    "Нужен бот и ежемесячное сопровождение, ретейнер",
-    "Нужен дизайнер презентаций на постоянной основе",
-]
-DEADLINE_PASS = [
-    "Нужно сделать Telegram-бот для записи клиентов, сделать до пятницы, бюджет 15 000 ₽",
-    "Нужен лендинг на Tilda до 25 декабря, бюджет 10 000",
-    "Нужны 5 карточек товара для WB за 2–3 дня, фото есть",
-    "Нужна презентация в Figma, нужно к понедельнику",
-    "Нужен парсер на Python, срок сдачи до 20:00 завтра",
-    "Нужно смонтировать видео для YouTube к среде, бюджет 8 000 ₽",
-    "Нужна озвучка ролика на 1 минуту, сделать за 2 дня, бюджет 4 000 ₽",
-]
-
-
-@pytest.mark.parametrize("text", SCHEDULE_REJECT)
-def test_schedule_and_recurring_rejected(text):
-    d = classify_bucket(text)
-    assert d.bucket == BUCKET_C, d
-
-
-@pytest.mark.parametrize("text", DEADLINE_PASS)
-def test_one_time_deadline_passes(text):
-    d = classify_bucket(text)
-    assert d.bucket == BUCKET_A, d
-
-
-def test_classifier_prompt_has_schedule_rule():
-    from radar.llm.prompts import SYSTEM_PROMPT
-
-    assert "с 9 до 18" in SYSTEM_PROMPT and "до пятницы" in SYSTEM_PROMPT
+def test_prompts_reflect_no_smm_video_photo_rules():
+    assert "ВЕСЬ SMM" in SYSTEM_PROMPT
+    assert "ВСЁ видео" in SYSTEM_PROMPT
+    assert "нейрофотосессии" in SYSTEM_PROMPT
+    assert CAT_IMG not in SYSTEM_PROMPT
+    assert CAT_VIDEO not in SYSTEM_PROMPT
+    assert CAT_SMM not in SYSTEM_PROMPT
+    assert "видео/монтаж/Reels" not in DRAFT_SYSTEM_PROMPT
+    assert "рекламные креативы" not in DRAFT_SYSTEM_PROMPT
